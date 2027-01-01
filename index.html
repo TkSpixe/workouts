@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Workout builder</title>
+<meta name="description" content="Builds a weekly workout plan from your height, weight, body type and training split.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#c4122d" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#8f1024" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Workouts">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+@font-face{font-family:Saira;font-weight:400;font-display:swap;src:url(fonts/saira-400.woff2) format("woff2")}
+@font-face{font-family:Saira;font-weight:500;font-display:swap;src:url(fonts/saira-500.woff2) format("woff2")}
+@font-face{font-family:Saira;font-weight:600;font-display:swap;src:url(fonts/saira-600.woff2) format("woff2")}
+@font-face{font-family:"Saira Semi Condensed";font-weight:700;font-display:swap;src:url(fonts/saira-semi-700.woff2) format("woff2")}
+/* Competition plates: red upper, blue lower, yellow core, on white with a red field */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131314);--ink:light-dark(#151516,#f4f3f1);--soft:light-dark(#5b5a5e,#b3b1b6);--line:light-dark(#d9d8dc,#3a393d);--field:light-dark(#c4122d,#8f1024);--up:#d8203a;--lo:#1c5ed6;--co:#f5c400;--fu:light-dark(#2a2a2d,#77767d);--steel:light-dark(#a9abb1,#7d7f86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.4vw,44px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3{font-family:"Saira Semi Condensed",Saira,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.6vw,36px)}h3{font-size:20px}
+p{margin:0;max-width:68ch}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:none;border-radius:6px;font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--field);color:#fff}
+#form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 32px;margin-top:20px}
+fieldset{border:0;padding:0;margin:0}legend,.lab{display:block;font-weight:600;padding:0;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.num{display:flex;align-items:center;background:#fff;color:#151516;border-radius:6px;padding-right:12px;flex:1 1 84px;max-width:150px}
+.num input{width:100%;border:0;background:none;min-height:48px;padding:0 4px 0 12px;font-size:20px;font-weight:600;border-radius:6px}
+#form select{width:100%;min-height:48px;border:0;border-radius:6px;background:#fff;color:#151516;padding:0 10px}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pick label,.tick label{position:relative;cursor:pointer}
+.pick input,.tick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:grid;justify-items:center;padding:8px 2px;border:2px solid #ffffff73;border-radius:6px;font-size:14px;font-weight:600;text-align:center;height:100%;align-content:end}
+.pick svg{height:76px;fill:#fff;stroke:#fff}
+.tick span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid #ffffff73;border-radius:6px;font-weight:600;font-size:15px}
+:is(.pick,.tick) input:checked+span{background:#fff;color:#a50d24;border-color:#fff}
+.pick input:checked+span svg{fill:#a50d24;stroke:#a50d24}
+:is(.pick,.tick) input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;grid-column:1/-1}
+#err{grid-column:1/-1;background:#fff;color:#a50d24;font-weight:600;padding:8px 12px;border-radius:6px}
+@media(max-width:620px){#form{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}}
+#top{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}#bal{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+</style>
+<section class="band" id="top"><div class="in">
+<h1>Workout builder</h1>
+<form id="form">
+<fieldset><legend>Height</legend><div class="row">
+<label class="num imp"><input id="ft" type="number" inputmode="numeric" min="3" max="8" aria-label="Feet">ft</label>
+<label class="num imp"><input id="inch" type="number" inputmode="decimal" min="0" max="11.9" step="any" aria-label="Inches">in</label>
+<label class="num met"><input id="cm" type="number" inputmode="decimal" step="any" aria-label="Centimetres">cm</label></div></fieldset>
+<fieldset><legend>Weight</legend><div class="row">
+<label class="num"><input id="wt" type="number" inputmode="decimal" step="any" aria-label="Weight"><b id="wu">lb</b></label>
+<div class="row tick"><label><input type="checkbox" id="metric"><span>Use cm and kg</span></label></div></div></fieldset>
+<fieldset><legend>Body type</legend><div class="pick" id="types"></div></fieldset>
+<fieldset><legend>Go easy on</legend><div class="row tick">
+<label><input type="checkbox" id="js"><span>Shoulders</span></label><label><input type="checkbox" id="jk"><span>Knees</span></label><label><input type="checkbox" id="jb"><span>Lower back</span></label></div>
+<div style="margin-top:14px"><label class="lab" for="time">Time per workout</label><select id="time"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="75">75 minutes</option></select></div></fieldset>
+<div class="three">
+<div><label class="lab" for="goal">Goal</label><select id="goal"><option value="muscle">Build muscle</option><option value="strength">Get stronger</option><option value="fat">Lose fat</option><option value="fit">General fitness</option></select></div>
+<div><label class="lab" for="level">Experience</label><select id="level"><option value="1">New, under 6 months</option><option value="2">Regular, 6 months to 2 years</option><option value="3">Experienced, 2+ years</option></select></div>
+<div><label class="lab" for="eq">Equipment</label><select id="eq"><option value="g">Full gym</option><option value="d">Dumbbells and a bench</option><option value="b">Bodyweight and a pull-up bar</option></select></div></div>
+<p id="err" role="alert" hidden></p>
+</form></div></section>
+
+<style>
+#week{padding-bottom:10px}
+.head{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:end}
+.head select{min-height:44px;border:2px solid var(--ink);border-radius:6px;background:var(--bg);padding:0 10px;max-width:100%}
+#bar{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:14px}
+#bar::before{content:"";position:absolute;left:-5vw;right:-5vw;top:83px;height:14px;background:linear-gradient(var(--steel),#e6e7ea 40%,var(--steel))}
+#bar button{position:relative;border:0;background:none;padding:0 0 8px;display:grid;justify-items:center;gap:4px;border-radius:6px}
+.pl{height:180px;display:flex;align-items:center;gap:3px}
+.pl i{display:block;border-radius:7px;width:clamp(12px,2.6vw,26px);box-shadow:inset -5px 0 #0003,inset 3px 0 #ffffff4d}
+.pl i.s{width:clamp(8px,1.4vw,14px)}
+.pl i.r{width:8px;height:30px;background:var(--steel);border-radius:3px}
+#bar b{font-family:"Saira Semi Condensed",Saira,sans-serif;font-size:17px;line-height:1.2}#bar small{font-size:13px;line-height:1.2;color:var(--soft);min-height:32px}
+#bar [aria-pressed=true]{background:light-dark(#0000000f,#ffffff1c)}#bar [aria-pressed=true] b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+#kinds{margin-top:14px;align-items:center}
+#kinds button{min-height:44px;padding:0 13px;border:2px solid var(--line);background:none;border-radius:6px;font-weight:600;font-size:15px}
+#kinds [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:480px){#bar small{font-size:13px;overflow-wrap:normal}#bar b{font-size:15px}}
+</style>
+<section class="band" id="week"><div class="in">
+<div class="head"><h2>Your split</h2><label>Start from <select id="preset"></select></label></div>
+<div id="bar" role="group" aria-label="Days of the week"></div>
+<div class="row" id="kinds" role="group" aria-label="Type of workout"></div>
+</div></section>
+
+<style>
+#list{list-style:none;margin:16px 0 0;padding:0;border-top:3px solid var(--ink)}
+#list li{display:grid;grid-template-columns:44px minmax(0,1fr) auto 92px;gap:4px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+#list input{width:28px;height:28px;margin:8px;accent-color:var(--up)}
+#list .dose{text-align:right;font-family:"Saira Semi Condensed",Saira,sans-serif;font-weight:700;font-size:22px;line-height:1.15}
+#list .dose small{display:block;font:400 14px Saira,sans-serif;color:var(--soft)}
+#list p{font-size:15px}#list .why{color:var(--soft)}
+#list li.done h3{text-decoration:line-through}
+#list li.done{opacity:.72}
+.meta{margin-top:6px;color:var(--soft)}
+.foot{margin-top:18px}
+#copybox{width:100%;min-height:200px;margin-top:12px;font:14px/1.5 monospace;background:var(--bg);color:var(--ink);border:2px solid var(--line)}
+@media(max-width:620px){#list li{grid-template-columns:44px minmax(0,1fr) auto}#list li>.btn{grid-column:3}#list .dose{grid-column:2;text-align:left}#list .dose small{display:inline;margin-left:8px}#list li>div:nth-child(2){grid-column:2/-1}}
+</style>
+<section class="band" id="day"><div class="in">
+<div class="head"><div><h2 id="dt"></h2><p class="meta" id="dm"></p></div></div>
+<ol id="list"></ol>
+<p class="foot" id="prog"></p>
+<div class="row foot"><button class="btn" id="copy">Copy full week</button><button class="btn" id="unswap">Undo swaps</button><button class="btn" id="untick">Clear ticks</button><span id="said" role="status" style="align-self:center"></span></div>
+<textarea id="copybox" aria-label="Plan as text" readonly hidden></textarea>
+</div></section>
+
+<style>
+#bal{background:light-dark(#151516,#1f1f22);color:#fff}
+#bal .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px;margin-top:18px}
+.b{display:grid;grid-template-columns:112px minmax(0,1fr) 30px;gap:10px;align-items:center;min-height:32px}
+.b div{height:16px;background:#ffffff24;position:relative;border-radius:3px}
+.b i{display:block;height:100%;border-radius:3px}
+.b b{text-align:right}
+#bal p{color:#d6d5d9}#bal p+p{margin-top:12px}#gap{color:#fff!important;font-weight:600}
+</style>
+<section class="band" id="bal"><div class="in">
+<h2>Sets per muscle this week</h2>
+<div class="cols"><div id="bars"></div><div><p id="gap"></p><p id="fit"></p>
+<p>Body type labels have little research behind them, so here they only nudge reps, rest and the finisher. Your goal, experience and equipment count for more.</p>
+<p>Stop any exercise that causes pain, and check with a doctor first if you have a health condition or injury.</p></div></div>
+</div></section>
+
+<script>{
+const $=i=>document.getElementById(i);
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const core=['brace','twist','flex','side','carry'];
+// Slots in priority order: short sessions take the first ones
+const KIND={
+ rest:{n:'Rest',s:[]},
+ upper:{n:'Upper',c:['up'],s:['hpush','hpull','vpush','vpull','delt','tri','bi'],w:'Arm circles, band or towel pull-aparts, 10 easy push-ups'},
+ lower:{n:'Lower',c:['lo'],s:['squat','hinge','single','ham','calf','glute'],w:'Leg swings, 10 bodyweight squats, 10 glute bridges'},
+ core:{n:'Core',c:['co'],s:[...core,'brace','flex'],w:'Cat-cow, 5 slow dead bugs per side, a brisk walk'},
+ push:{n:'Push',c:['up'],s:['hpush','vpush','hpush','delt','tri','tri'],w:'Arm circles, 10 easy push-ups, light first set'},
+ pull:{n:'Pull',c:['up'],s:['vpull','hpull','rear','bi','hpull','bi'],w:'Shoulder-blade squeezes, easy hangs, light first set'},
+ full:{n:'Full body',c:['fu'],s:['squat','hpush','hpull','hinge','vpush','brace','vpull'],w:'10 bodyweight squats, 10 easy push-ups, leg swings'},
+ upcore:{n:'Upper + core',c:['up','co'],s:['hpush','hpull','brace','vpush','vpull','twist','delt','flex'],w:'Arm circles, 10 easy push-ups, 5 slow dead bugs per side'},
+ locore:{n:'Lower + core',c:['lo','co'],s:['squat','hinge','brace','single','side','ham','calf','twist'],w:'Leg swings, 10 bodyweight squats, 5 slow dead bugs per side'}};
+const PRE={
+ 'Upper / lower / core, 5 days':'upper lower core upper lower rest rest',
+ 'Upper / lower, 4 days':'upper lower rest upper lower rest rest',
+ 'Upper / lower with core, 4 days':'upcore locore rest upcore locore rest rest',
+ 'Push / pull / legs, 3 days':'push rest pull rest lower rest rest',
+ 'Push / pull / legs, 6 days':'push pull lower push pull lower rest',
+ 'Full body, 3 days':'full rest full rest full rest rest'};
+const MUS={hpush:['Chest'],vpush:['Shoulders'],delt:['Shoulders'],rear:['Shoulders'],hpull:['Back'],vpull:['Back'],tri:['Arms'],bi:['Arms'],squat:['Quads'],single:['Quads','Glutes, hams'],hinge:['Glutes, hams'],ham:['Glutes, hams'],glute:['Glutes, hams'],calf:['Calves']};
+const BIG=['hpush','vpush','hpull','vpull','squat','hinge','single'];
+// name | slot | equipment | tall fit | heavier fit | skill 1-3 | joints stressed | unit | cue
+const EX=`Barbell bench press|hpush|g|-1|0|2|s||Shoulder blades pinched, bar to lower chest
+Dumbbell bench press|hpush|d|1|1|1|s||Lower until elbows are just below the bench
+Neutral-grip dumbbell floor press|hpush|d|1|1|1|||Palms face each other, pause upper arms on the floor
+Machine chest press|hpush|g|0|1|1|||Handles level with mid-chest
+Incline dumbbell press|hpush|d|1|0|2|s||Bench at about 30 degrees
+Push-up|hpush|b|0|-1|1|||Body in one line, elbows at 45 degrees
+Incline push-up|hpush|b|0|1|1|||Hands on a bench or counter; lower it as you improve
+Deficit push-up|hpush|b|-1|-1|3|s||Hands raised on books, chest sinks below them
+Standing barbell press|vpush|g|-1|0|3|sb||Squeeze glutes, finish with bar over mid-foot
+Seated dumbbell press|vpush|d|0|1|1|s||Back supported, press slightly in front of the ears
+Landmine press|vpush|g|1|1|1|||Lean in a little and reach at the top
+Half-kneeling one-arm press|vpush|d|1|0|2|s|side|Ribs down, press beside your ear
+Dumbbell front raise to eye level|vpush|d|0|0|1|||Light weight, thumbs up, slow lower
+Pike push-up|vpush|b|-1|-1|2|s||Hips high, crown of the head to the floor
+Wall slide with pause|vpush|b|0|1|1|||Forearms stay on the wall, pause at the top
+Chest-supported dumbbell row|hpull|d|1|1|1|||Chest on an incline bench, pull to your hips
+Seated cable row|hpull|g|1|1|1|||Stay tall, stretch forward between reps
+Barbell row|hpull|g|-1|0|3|b||Hinge until your back is near 45 degrees and hold
+One-arm dumbbell row|hpull|d|1|1|1||side|Hand on the bench, drive the elbow to your pocket
+Inverted row under a low bar|hpull|b|0|0|1|||Bend your knees to make it easier
+Towel doorway row|hpull|b|0|1|1|||Lean back, pull chest to hands, 2-second squeeze
+Lat pulldown|vpull|g|0|1|1|||Pull to your collarbone, no swinging
+Pull-up|vpull|b|-1|-1|3|||Start each rep from a full hang
+Neutral-grip pulldown|vpull|g|1|1|1|||Elbows travel down in front of you
+Band or foot-assisted pull-up|vpull|b|0|1|1|||One foot on a chair, use as little help as you can
+Slow-lowering pull-up|vpull|b|0|-1|2|||Step up to the top, lower for 5 seconds
+Dumbbell pullover|vpull|d|1|1|1|s||Slight elbow bend, stretch behind your head
+Dumbbell lateral raise|delt|d|0|0|1|||Lead with the elbows, stop at shoulder height
+Cable lateral raise|delt|g|1|0|1||side|Cable behind you, slow on the way down
+Lean-away wall lateral hold|delt|b|0|0|1||hold|Press the back of your wrist into a wall
+Prone Y raise|delt|b|0|0|1|||Face down, thumbs up, lift arms into a Y
+Cable face pull|rear|g|0|0|1|||Pull to your forehead, finish with knuckles back
+Bent-over reverse fly|rear|d|0|0|1|b||Soft elbows, light weight
+Chest-supported reverse fly|rear|d|1|1|1|||Lie on an incline bench, open wide
+Prone W raise|rear|b|0|0|1|||Face down, squeeze shoulder blades for 2 seconds
+Rope pushdown|tri|g|0|0|1|||Elbows pinned to your sides
+Overhead cable extension|tri|g|1|0|1|s||Get a deep stretch behind the head
+Lying dumbbell extension|tri|d|0|0|1|||Lower beside your ears
+Dumbbell kickback|tri|d|0|0|1|||Upper arm level with your torso
+Close-hand push-up|tri|b|-1|-1|2|||Hands under your chest, elbows tucked
+Bench-height close push-up|tri|b|0|1|1|||Hands close on a bench, elbows tucked
+Incline dumbbell curl|bi|d|1|0|1|||Let your arms hang behind you
+Cable curl|bi|g|0|0|1|||Keep elbows still
+Hammer curl|bi|d|0|0|1|||Thumbs up the whole way
+Chin-up hold|bi|b|-1|-1|2||hold|Hold with your chin over the bar
+Towel curl against your foot|bi|b|0|1|1||side|Loop a towel under your foot and resist
+Barbell back squat|squat|g|-1|0|3|kb||Brace, sit between your hips, drive up
+Front squat|squat|g|1|0|3|k||Elbows high keeps long torsos upright
+Leg press|squat|g|1|1|1|k||Feet shoulder width, hips stay on the pad
+Heel-raised goblet squat|squat|d|1|0|1|k||Heels on small plates, dumbbell at your chest
+Dumbbell box squat|squat|d|0|1|1|||Sit back to a bench, shins near vertical
+Goblet squat|squat|d|-1|0|1|k||Elbows inside your knees at the bottom
+Tempo bodyweight squat|squat|b|0|-1|1|k||3 seconds down, 1-second pause
+Sit-to-stand from a chair|squat|b|0|1|1|||Sit back softly, stand without using hands
+Trap-bar deadlift|hinge|g|1|1|2|b||Hands by your sides, push the floor away
+Romanian deadlift|hinge|g|0|0|2|b||Push hips back until you feel your hamstrings
+Conventional deadlift|hinge|g|0|0|3|b||Bar over mid-foot, take the slack out first
+Dumbbell Romanian deadlift|hinge|d|0|1|1|b||Slide the dumbbells down your thighs
+Cable pull-through|hinge|g|0|1|1|||Hinge back, finish by squeezing your glutes
+Dumbbell hip thrust|hinge|d|0|1|1|||Shoulders on the bench, pause at the top
+Single-leg hip hinge|hinge|b|0|0|2||side|Hips square, back leg long
+Hip thrust off a couch|hinge|b|0|1|1|||Chin tucked, 2-second squeeze
+Bulgarian split squat|single|d|0|-1|2|k|side|Back foot on the bench, drop straight down
+Reverse lunge|single|d|1|0|1|k|side|Step back long, front heel stays down
+Low dumbbell step-up|single|d|0|1|1||side|Use a low step, drive through the whole foot
+Walking lunge|single|d|-1|0|2|k|side|Long steps, torso tall
+Bodyweight reverse lunge|single|b|0|0|1|k|side|Hold a wall for balance if needed
+Low step-up|single|b|0|1|1||side|Lower slowly for 3 seconds
+Seated leg curl|ham|g|1|1|1|||Hips pinned, lower for 3 seconds
+Lying leg curl|ham|g|0|0|1|||Hips stay on the pad
+Dumbbell leg curl on a bench|ham|d|0|0|2|||Dumbbell between your feet, lie face down
+Sliding leg curl|ham|b|0|0|1|||Heels on towels, hips up, slide out slowly
+Standing calf raise|calf|g|0|0|1|||Full stretch, 2-second pause at the bottom
+Dumbbell calf raise|calf|d|0|0|1|||Ball of the foot on a step
+Single-leg calf raise|calf|b|0|-1|1||side|Fingertips on a wall for balance
+Two-leg calf raise|calf|b|0|1|1|||Slow up, slow down, on a step
+Hip abduction machine|glute|g|0|1|1|||Lean slightly forward, slow return
+Dumbbell glute bridge|glute|d|0|0|1|||Ribs down, squeeze at the top
+Side-lying leg raise|glute|b|0|0|1||side|Toes point forward, move slowly
+Ab wheel rollout|brace|g|-1|-1|3|sb||Only go as far as your back stays flat
+Forearm plank|brace|b|-1|-1|1||hold|Squeeze glutes, pull elbows to toes
+Incline plank|brace|b|1|1|1||hold|Forearms on a bench, body in one line
+Dead bug|brace|b|1|1|1||side|Lower back pressed down the whole time
+Body saw plank|brace|b|0|-1|2|s||Feet on towels, rock back and forth
+Cable anti-rotation press|twist|g|1|1|1||side|Press out and do not let the cable turn you
+Cable woodchop|twist|g|0|0|2|b|side|Turn from your upper back, hips follow
+Plank shoulder tap|twist|b|-1|-1|2||side|Feet wide, hips still
+Bird dog|twist|b|1|1|1||side|Reach long, pause for 2 seconds
+Plank dumbbell drag|twist|d|0|-1|2||side|Drag across without tipping your hips
+Cable crunch|flex|g|0|1|1|||Curl ribs to hips, do not just bow
+Hanging knee raise|flex|b|-1|-1|2|||Tilt your pelvis up at the top
+Reverse crunch|flex|b|0|0|1|||Lift hips off the floor slowly
+Curl-up|flex|b|1|1|1|||One knee bent, lift just head and shoulders
+Dumbbell weighted crunch|flex|d|0|0|1|b||Hold the weight on your chest
+Side plank|side|b|-1|-1|1|s|holdside|Elbow under shoulder, hips high
+Side plank from knees|side|b|1|1|1||holdside|Knees bent, push hips forward
+Dumbbell side bend|side|d|0|0|1|b|side|One dumbbell, move straight sideways
+One-side suitcase hold|side|d|1|1|1||holdside|Heavy dumbbell in one hand, stand tall
+Farmer carry|carry|d|1|1|1||hold|Walk tall with heavy dumbbells
+Hollow-body hold|carry|b|-1|-1|2||hold|Bend your knees if your back lifts
+Bear hold|carry|b|0|0|1||hold|Knees an inch off the floor
+March in place, arms overhead|carry|b|0|1|1||hold|Ribs down, slow high knees`.split('\n').map(l=>{const[n,s,e,t,h,k,j,u,c]=l.split('|');return{n,s,e,t:+t,h:+h,k:+k,j,u,c}});
+// Small nudges for proven main lifts, and away from fallbacks
+const BEST={'Barbell back squat':.6,'Leg press':.5,'Pull-up':1.6,'Seated dumbbell press':.8,'Dumbbell front raise to eye level':-2.5,'Wall slide with pause':-1.5,'Sit-to-stand from a chair':-1,'Dumbbell side bend':-.6,'Towel doorway row':-.5};
+const byN=Object.fromEntries(EX.map(e=>[e.n,e]));
+const TYPES=[['lean','Lean',15,11,4,5],['athletic','Athletic',23,14,6,7],['broad','Broad',24,23,7.5,9.5],['unsure','Not sure']];
+const fig=(s,w,a,l)=>{const c=30;return`<svg viewBox="0 0 60 104" aria-hidden="true"><circle cx="30" cy="10" r="8" stroke="none"/><path stroke="none" d="M${c-s/2} 24Q30 18 ${c+s/2} 24L${c+w/2} 46L${c+w/2+1.5} 60H${c-w/2-1.5}L${c-w/2} 46Z"/><path fill="none" stroke-linecap="round" stroke-width="${a}" d="M${c-s/2} 27L${c-s/2-5} 43L${c-s/2-5} 58M${c+s/2} 27L${c+s/2+5} 43L${c+s/2+5} 58"/><path fill="none" stroke-linecap="round" stroke-width="${l}" d="M${c-w/4-1} 60L${c-w/4-2} 98M${c+w/4+1} 60L${c+w/4+2} 98"/></svg>`};
+$('types').innerHTML=TYPES.map(([v,n,...a])=>`<label><input type="radio" name="type" id="t-${v}" value="${v}"><span>${a.length?fig(...a):'<svg viewBox="0 0 60 104" aria-hidden="true"><text x="30" y="70" text-anchor="middle" font-size="56" font-weight="700" stroke="none">?</text></svg>'}${n}</span></label>`).join('');
+$('preset').innerHTML='<option value="">My own split</option>'+Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');
+
+const KEY='workout-builder-v1';
+const fresh=()=>({cm:177.8,kg:77.1,metric:false,type:'athletic',goal:'muscle',level:2,eq:'g',time:45,j:'',split:PRE['Upper / lower / core, 5 days'].split(' '),swap:{},done:{},act:null});
+let S=fresh(),plan=[];
+const today=(new Date().getDay()+6)%7;
+
+function traits(){
+ const bmi=S.kg/(S.cm/100)**2,ty=S.type;
+ // Already light for their height: never program for fat loss
+ const light=bmi<18.5,goal=S.goal==='fat'&&light?'fit':S.goal;
+ return{tall:S.cm>=183?1:S.cm<=165?-1:0,heavy:bmi>=30?1:bmi<25?-1:0,light,goal,fin:!light&&(goal==='fat'||goal==='fit'||(ty==='broad'&&goal!=='strength'))};
+}
+function rank(slot,T,used){
+ const ok={g:'gdb',d:'db',b:'b'}[S.eq];
+ return EX.filter(e=>e.s===slot&&ok.includes(e.e)&&![...S.j].some(x=>e.j.includes(x))).map(e=>{
+  let v=e.t*T.tall*1.5+(T.heavy>0?e.h*2:T.heavy<0?-e.h*.3:0);
+  const gap=e.k-S.level;v-=gap>1?8:gap>0?(S.level===1?2.5:.5):0;
+  v+=BEST[e.n]||0;
+  v+=e.e==='g'?1:e.e==='d'?.5:0;
+  if(T.goal==='strength'&&BIG.includes(slot)&&e.e==='g')v+=1+e.k*.5;
+  else if(S.level===3)v+=e.k*.3;
+  v-=(used[e.n]||0)*3;
+  return{e,v}}).sort((a,b)=>b.v-a.v).map(x=>x.e);
+}
+function dose(e,T){
+ const big=BIG.includes(e.s),cr=core.includes(e.s),st=T.goal==='strength';
+ let sets=S.level+1;if(!big)sets=Math.min(3,sets);if(big&&st)sets++;
+ let r=st?(big?[4,6]:[8,12]):T.goal==='fit'?[10,15]:S.type==='lean'?[6,10]:S.type==='broad'?[10,15]:[8,12];
+ if(!big&&!st&&!cr)r=[10,15];if(cr||e.s==='calf')r=[10,15];
+ if(e.e==='b'&&big)r=[8,15];
+ let rest=big?(st?150:90):60;if(!st&&big)rest+=S.type==='lean'?30:S.type==='broad'?-15:0;
+ if(cr)rest=45;
+ const hold=e.u.startsWith('hold'),sd=e.u.endsWith('side');
+ const txt=hold?['20–30 sec','30–45 sec','45–60 sec'][S.level-1]:`${r[0]}–${r[1]}`;
+ return{sets,txt:txt+(sd?' per side':''),rest,sec:sets*((sd?75:45)+rest)};
+}
+function why(e,T){
+ const o=[];
+ if(T.tall>0&&e.t>0)o.push('suits longer limbs');if(T.tall<0&&e.t<0)o.push('suits a shorter frame');
+ if(T.heavy>0&&e.h>0)o.push('lets you train hard without fighting your body weight');
+ if(T.heavy<0&&e.h<0&&e.e==='b')o.push('your body weight is a good load for it');
+ if(S.level===1&&e.k===1)o.push('easy to learn');
+ if(T.goal==='strength'&&BIG.includes(e.s)&&e.e==='g')o.push('easy to add weight to');
+ if(S.j&&!e.j)o.push('gentler on the joints you flagged');
+ if(!o.length)o.push({g:'steady, adjustable resistance',d:'works each side evenly',b:'no equipment to set up'}[e.e]);
+ const t=o.slice(0,2).join(', ');return t[0].toUpperCase()+t.slice(1)+'.';
+}
+function build(){
+ const T=traits(),used={};
+ plan=S.split.map((k,d)=>{
+  const K=KIND[k],mine=[],fin=T.fin&&k!=='rest';
+  let sec=300+(fin?480:0);
+  K.s.forEach((slot,i)=>{
+   const taken=mine.map(x=>x.e.n),opts=rank(slot,T,used).filter(e=>!taken.includes(e.n));
+   if(!opts.length)return;
+   const sw=byN[S.swap[d+k+i]],e=sw&&opts.includes(sw)?sw:opts[0],q=dose(e,T);
+   if(mine.length>=3&&sec+q.sec>S.time*60+90)return;
+   sec+=q.sec;mine.push({e,q,i,opts,why:why(e,T)});
+  });
+  mine.forEach(x=>used[x.e.n]=(used[x.e.n]||0)+1);
+  return{k,K,d,mine,fin,min:Math.round(sec/60)};
+ });
+ return T;
+}
+const finisher=()=>S.j.includes('k')||S.kg/(S.cm/100)**2>=30?'8 minutes of brisk walking or easy cycling':S.eq==='g'?'8 minutes on the rower or bike: 30 seconds hard, 60 easy':'8 minutes: 30 seconds fast step-ups, 60 seconds walking';
+function put(id,h){const a=document.activeElement?.id;$(id).innerHTML=h;if(a&&document.activeElement?.id!==a)$(a)?.focus({preventScroll:true})}
+function draw(){
+ const T=build(),P=plan[S.act],k=P.k;
+ const most=Math.max(1,...plan.map(p=>p.mine.reduce((a,x)=>a+x.q.sets,0)));
+ put('bar',plan.map((p,d)=>{const n=p.mine.reduce((a,x)=>a+x.q.sets,0),h=90+80*n/most;
+  return`<button type="button" id="day-${d}" data-day="${d}" aria-pressed="${d===S.act}" aria-label="${FULL[d]}, ${p.K.n}"><span class="pl">${p.K.c?p.K.c.map((c,i)=>`<i style="height:${i?h*.62:h}px;background:var(--${c})"></i>`).join('')+`<i class="s" style="height:${h*.5}px;background:var(--${p.K.c.at(-1)})"></i>`:'<i class="r"></i>'}</span><b>${DAYS[d]}</b><small>${p.K.n}</small></button>`}).join(''));
+ put('kinds',`<b>${FULL[S.act]} is</b>`+Object.entries(KIND).map(([v,K])=>`<button type="button" id="k-${v}" data-kind="${v}" aria-pressed="${v===k}">${K.n}</button>`).join(''));
+ $('preset').value=Object.keys(PRE).find(x=>PRE[x]===S.split.join(' '))||'';
+ $('dt').textContent=`${FULL[S.act]}: ${P.K.n.toLowerCase()}${k==='rest'?' day':''}`;
+ $('dm').textContent=k==='rest'?'A walk or light stretching is plenty. Pick a workout type above to train today.':`About ${P.min} minutes. Warm up for 5: ${P.K.w[0].toLowerCase()+P.K.w.slice(1)}.`;
+ put('list',P.mine.map((x,n)=>{const id=S.act+'|'+x.e.n,dn=S.done[id];
+  return`<li class="${dn?'done':''}"><input type="checkbox" id="c-${n}" data-done="${id}" ${dn?'checked':''} aria-label="Done: ${x.e.n}"><div><h3>${x.e.n}</h3><p>${x.e.c}.</p><p class="why">${x.why}</p></div><div class="dose">${x.q.sets} × ${x.q.txt}<small>rest ${x.q.rest} sec</small></div>${x.opts.length>1?`<button type="button" class="btn" id="s-${n}" data-swap="${n}" aria-label="Swap ${x.e.n}">Swap</button>`:'<span></span>'}</li>`}).join('')
+  +(P.fin?`<li><span></span><div><h3>Finisher</h3><p>${finisher()}.</p></div><div class="dose">8 min</div><span></span></li>`:''));
+ $('list').hidden=k==='rest';$('prog').hidden=k==='rest';
+ const inc=S.metric?'2.5 kg':'5 lb';
+ $('prog').textContent=S.eq==='b'?'Stop each set with about 2 good reps left. When every set reaches the top of its range, slow the lowering phase or swap to a harder version.':`Pick a weight that leaves about 2 good reps in the tank. When every set reaches the top of its range, add ${inc} next time.`;
+ const sum={Chest:0,Back:0,Shoulders:0,Arms:0,Quads:0,'Glutes, hams':0,Calves:0,Core:0};
+ plan.forEach(p=>p.mine.forEach(x=>(MUS[x.e.s]||['Core']).forEach(m=>sum[m]+=x.q.sets)));
+ const top=Math.max(12,...Object.values(sum)),col=m=>m==='Core'?'co':/Quads|Glutes|Calves/.test(m)?'lo':'up';
+ $('bars').innerHTML=Object.entries(sum).map(([m,v])=>`<div class="b"><span>${m}</span><div><i style="width:${v/top*100}%;background:var(--${col(m)})"></i></div><b>${v}</b></div>`).join('');
+ const miss=Object.keys(sum).filter(m=>!sum[m]&&m!=='Calves').map(m=>m.toLowerCase());
+ $('gap').textContent=miss.length?`Your split has no direct work for: ${miss.join('; ')}.`:'Every major muscle group gets direct work.';
+ const f=[];
+ if(T.tall>0)f.push('At your height, lifts that suit longer limbs move up the list.');
+ if(T.tall<0)f.push('At your height, lifts that suit a shorter frame move up the list.');
+ if(T.heavy>0)f.push('At your height and weight, supported and lower-impact exercises move up the list.');
+ if(T.light&&S.goal==='fat')f.push('You are already light for your height, so this uses general fitness settings with no fat-loss finisher.');
+ if(!f.length)f.push('Your height and weight don’t rule anything out, so goal and experience decide most picks.');
+ $('fit').textContent=f.join(' ');
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+}
+function fields(){
+ const inT=Math.round(S.cm/2.54*10)/10;
+ $('ft').value=Math.floor(inT/12);$('inch').value=Math.round(inT%12*10)/10;$('cm').value=Math.round(S.cm);
+ $('wt').value=Math.round(S.metric?S.kg:S.kg*2.20462);$('wu').textContent=S.metric?'kg':'lb';$('metric').checked=S.metric;
+ document.querySelectorAll('.imp').forEach(e=>e.hidden=S.metric);document.querySelectorAll('.met').forEach(e=>e.hidden=!S.metric);
+ $('t-'+S.type).checked=true;for(const i of['goal','level','eq','time'])$(i).value=S[i];
+ for(const x of'skb')$('j'+x).checked=S.j.includes(x);
+}
+$('form').addEventListener('submit',e=>e.preventDefault());
+$('form').addEventListener('input',e=>{
+ const i=e.target.id;
+ if(i==='metric'){S.metric=e.target.checked;fields()}
+ else if(['ft','inch','cm','wt'].includes(i)){
+  const cm=S.metric?+$('cm').value:(+$('ft').value*12+ +$('inch').value)*2.54,kg=+$('wt').value/(S.metric?1:2.20462);
+  const bad=!(cm>=120&&cm<=230)?'Enter a height between 3 ft 11 in and 7 ft 6 in (120 to 230 cm).':!(kg>=30&&kg<=300)?'Enter a weight between 67 and 660 lb (30 to 300 kg).':'';
+  $('err').textContent=bad;$('err').hidden=!bad;if(bad)return;
+  if(i==='wt')S.kg=kg;else S.cm=cm;
+ }else if(e.target.name==='type')S.type=e.target.value;
+ else if(/^j[skb]$/.test(i))S.j=[...'skb'].filter(x=>$('j'+x).checked).join('');
+ else if(i==='level'||i==='time')S[i]=+e.target.value;else S[i]=e.target.value;
+ $('err').hidden=true;draw();
+});
+$('preset').addEventListener('change',e=>{if(!PRE[e.target.value])return;S.split=PRE[e.target.value].split(' ');S.swap={};S.done={};if(S.split[S.act]==='rest')S.act=S.split.findIndex(x=>x!=='rest');draw()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.day)S.act=+D.day;
+ else if(D.kind)S.split[S.act]=D.kind;
+ else if(D.swap){const p=plan[S.act],x=p.mine[D.swap],o=x.opts.filter(v=>v===x.e||!p.mine.some(m=>m.e===v));S.swap[S.act+p.k+x.i]=o[(o.indexOf(x.e)+1)%o.length].n}
+ else if(b.id==='unswap')S.swap={};else if(b.id==='untick')S.done={};
+ else if(b.id==='copy')return copy();else return;
+ draw();
+});
+$('list').addEventListener('change',e=>{const d=e.target.dataset.done;if(d){if(e.target.checked)S.done[d]=1;else delete S.done[d];draw()}});
+async function copy(){
+ const t=plan.map(p=>`${FULL[p.d]}: ${p.K.n}\n`+p.mine.map(x=>`- ${x.e.n}: ${x.q.sets} x ${x.q.txt}, rest ${x.q.rest} sec`).join('\n')+(p.fin?`\n- Finisher: ${finisher()}`:'')).join('\n\n');
+ try{await navigator.clipboard.writeText(t);$('said').textContent='Copied'}catch{$('copybox').hidden=false;$('copybox').value=t;$('copybox').select();$('said').textContent='Select the text below and copy it'}
+ setTimeout(()=>$('said').textContent='',4000);
+}
+function start(d){
+ let o=d?.split?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(o&&Array.isArray(o.split)&&o.split.length===7&&o.split.every(k=>KIND[k]))S={...fresh(),...o};
+ if(!d?.split||S.act==null){S.act=today;for(let i=0;i<7&&S.split[S.act]==='rest';i++)S.act=(S.act+1)%7}
+ fields();draw();
+}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body></html>
